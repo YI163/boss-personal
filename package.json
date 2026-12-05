@@ -1,0 +1,21 @@
+{
+  "name": "boss-overseas-social-2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests",
+    "history-check": "node scripts/historical-check.mjs",
+    "index-attachments": "node scripts/index-chat-attachments.mjs",
+    "fetch-attachments": "node scripts/fetch-chat-attachments.mjs",
+    "extract-attachments": "node scripts/extract-all-attachments.mjs",
+    "assess-attachments": "node scripts/assess-attachments.mjs",
+    "report-attachments": "node scripts/report-attachments.mjs",
+    "store": "node scripts/build-candidate-store.mjs",
+    "dashboard": "node scripts/build-dashboard.mjs",
+    "app": "node scripts/local-app.mjs",
+    "pipeline": "node scripts/run-attachments-pipeline.mjs",
+    "capture": "node scripts/capture-summaries.mjs",
+    "assess": "node scripts/assess-live.mjs",
+    "report": "node scripts/report-live.mjs"
+  }
+}
