@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模拟 BOSS 推荐牛人 · 本地测试</title>
+<style>
+  :root { --teal:#00a6a6; --ink:#1f2d3d; --muted:#7b8794; --line:#e6ebf0; --bg:#f5f7fa; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif; color:var(--ink); background:var(--bg); }
+  .topbar { height:52px; background:#fff; border-bottom:1px solid var(--line); display:flex; align-items:center; padding:0 24px; gap:12px; }
+  .brand { font-weight:700; font-size:18px; color:var(--teal); }
+  .badge { background:#fff4e5; color:#b25e00; border-radius:4px; padding:2px 8px; font-size:12px; }
+  .layout { display:flex; min-height:calc(100vh - 52px); }
+  .sidebar { width:190px; background:#fff; border-right:1px solid var(--line); padding:18px 12px; }
+  .side-item { padding:10px 14px; border-radius:6px; color:#5b6b7c; margin-bottom:4px; }
+  .side-item.active { background:#e8f7f7; color:var(--teal); font-weight:600; }
+  main { flex:1; min-width:0; padding:18px 24px 40px; }
+  .page-head { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:14px; }
+  .page-head h1 { font-size:20px; margin:0; }
+  .job-pill { background:#fff; border:1px solid var(--line); border-radius:6px; padding:8px 12px; color:#41505f; font-size:13px; }
+  .notice { background:#eef8ff; border:1px solid #cfe8ff; color:#245a86; padding:10px 14px; border-radius:6px; margin-bottom:14px; font-size:13px; }
+  .candidate-card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px 18px; margin-bottom:10px; cursor:pointer; transition:border-color .12s, box-shadow .12s; }
+  .candidate-card:hover { border-color:#9fdada; box-shadow:0 2px 10px rgba(0,120,120,.07); }
+  .candidate-card .name-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .candidate-card .name { font-size:17px; font-weight:700; }
+  .online { color:#0a9d6e; font-size:12px; }
+  .meta { color:var(--muted); font-size:13px; margin-top:3px; }
+  .salary { color:#e06a2b; font-weight:600; margin-left:auto; }
+  .skills { margin-top:8px; display:flex; gap:6px; flex-wrap:wrap; }
+  .tag { background:#f4f7fa; color:#5b6b7c; border-radius:3px; padding:2px 7px; font-size:12px; }
+  .workline { margin-top:8px; color:#41505f; font-size:13px; }
+  .runner { background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px 18px; margin:18px 0; }
+  .runner h2 { font-size:16px; margin:0 0 8px; }
+  .runner p { color:var(--muted); margin:0 0 12px; }
+  button.primary { background:var(--teal); color:#fff; border:0; border-radius:5px; padding:9px 16px; cursor:pointer; font-size:14px; }
+  button.primary:disabled { opacity:.55; cursor:wait; }
+  #run-status { margin-left:12px; color:#41505f; font-size:13px; }
+  .results { background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px 18px; overflow:auto; }
+  .results h2 { font-size:16px; margin:0 0 10px; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th,td { border-bottom:1px solid var(--line); padding:8px 7px; text-align:left; white-space:nowrap; }
+  th { color:var(--muted); font-weight:600; background:#fafbfc; }
+  .code { font-weight:700; }
+  .code.A { color:#0a8f5b; } .code.B { color:#1c6fb8; } .code.C { color:#b27b00; } .code.D { color:#b33a3a; }
+  .overlay { position:fixed; inset:0; background:rgba(15,28,40,.34); display:none; z-index:20; }
+  .overlay.show { display:block; }
+  .drawer { position:absolute; top:0; right:0; height:100%; width:min(760px,92vw); background:#fff; overflow:auto; padding:22px 28px 50px; box-shadow:-8px 0 30px rgba(0,0,0,.12); }
+  .close-btn { position:absolute; top:18px; right:22px; border:0; background:#f2f5f8; border-radius:50%; width:32px; height:32px; font-size:20px; cursor:pointer; color:#5b6b7c; }
+  .detail-name { font-size:22px; font-weight:700; }
+  .detail-meta { color:var(--muted); margin-top:4px; }
+  .detail-city { color:#41505f; margin-top:6px; }
+  .detail-skills { margin:12px 0; display:flex; gap:6px; flex-wrap:wrap; }
+  .drawer h3 { font-size:16px; border-left:3px solid var(--teal); padding-left:8px; margin:22px 0 10px; }
+  .work-item, .project-item, .edu-item { padding:10px 0; border-bottom:1px dashed var(--line); }
+  .work-company, .project-name, .edu-school { font-weight:600; }
+  .work-period, .project-period, .edu-period { color:var(--muted); float:right; font-weight:400; font-size:13px; }
+  .work-position, .project-role, .edu-major { color:#41505f; margin:3px 0; }
+  .work-item ul { margin:4px 0 0 18px; padding:0; color:#41505f; }
+  .work-item li { margin:3px 0; }
+  .summary-box { background:#f8fbfc; border:1px solid var(--line); border-radius:6px; padding:10px 12px; margin-top:14px; color:#41505f; }
+  .reload-warn { background:#fff1f0; border:1px solid #ffc9c4; color:#a83024; padding:10px 12px; border-radius:6px; margin:12px 0; display:none; }
+</style>
+</head>
+<body data-mock="true">
+<div class="topbar"><span class="brand">直猎邦</span><span style="color:#8a97a5">模拟环境</span><span class="badge">合成数据，不是真实候选人</span></div>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="side-item">职位管理</div>
+    <div class="side-item active">推荐牛人</div>
+    <div class="side-item">搜索</div>
+    <div class="side-item">消息</div>
+    <div class="side-item">互动</div>
+  </aside>
+  <main>
+    <div class="page-head">
+      <h1>推荐牛人</h1>
+      <div class="job-pill">海外社媒运营 · 深圳零次方机器人 · 深圳 25-35K</div>
+    </div>
+    <div class="notice">这是本地模拟页面，用于验证“打开候选人 → 读取详情 → 评估 → 汇总”的流程。关闭详情只隐藏，不刷新页面。</div>
+    <div id="candidate-list"></div>
+
+    <section class="runner">
+      <h2>自动筛选测试</h2>
+      <p>逐张打开候选人、读取详情、提交评估；全部在页面内完成，不刷新、不发消息、不点收藏。</p>
+      <button class="primary" id="run-btn">开始自动筛选（15 人）</button>
+      <span id="run-status">待运行</span>
+      <div class="reload-warn" id="reload-warn">检测到页面重载，测试失败。</div>
+    </section>
+
+    <section class="results">
+      <h2>评估结果</h2>
+      <div id="summary" style="color:#41505f;margin-bottom:10px">尚未运行。</div>
+      <table>
+        <thead><tr><th>姓名</th><th>建议</th><th>综合</th><th>业务</th><th>HR</th><th>海外月</th><th>社区</th><th>社媒</th><th>KOL</th><th>硬条件</th><th>证据</th></tr></thead>
+        <tbody id="result-body"><tr><td colspan="11" style="color:#8a97a5">运行后显示</td></tr></tbody>
+      </table>
+    </section>
+  </main>
+</div>
+
+<div class="overlay" id="detail-overlay">
+  <div class="drawer">
+    <button class="close-btn" id="close-detail" aria-label="关闭">×</button>
+    <div id="detail-body"></div>
+  </div>
+</div>
+
+<script>
+const PROFILES = [
+  {
+    id:'c01', name:'黄女士', age:31, years:8, edu:'本科', status:'离职-随时到岗', salary:'25-35K', city:'深圳', expected:'深圳 · 社区运营', skills:['英语','海外社区','Reddit','UGC','DTC'],
+    work:[
+      {company:'深圳市咖啡科技有限公司', position:'海外社区运营', start:'2022.03', end:'2025.03', desc:['从0到1搭建海外 Reddit 与 Facebook Group 社区，种子用户 1,200 人，月活增长 180%。','策划 UGC 共创活动 12 场，收集产品反馈 300+ 条，推动 2 个功能迭代。','负责英文社区内容与用户沟通，协同独立站完成预售转化 8%。']},
+      {company:'深圳市某消费电子有限公司', position:'海外社媒运营', start:'2018.07', end:'2022.02', desc:['运营 Instagram 与 TikTok 官方账号，粉丝从 0 到 6 万。','制作英文短视频与图文内容，单条最高播放 120 万。']}
+    ],
+    projects:[{name:'海外种子用户计划', roleName:'项目负责人', period:'2023.01 - 2024.06'}],
+    education:[{school:'广东外语外贸大学', major:'英语', degreeName:'本科', period:'2013 - 2017'}]
+  },
+  {
+    id:'c02', name:'刘女士', age:29, years:6, edu:'本科', status:'在职-考虑机会', salary:'20-28K', city:'深圳', expected:'深圳 · 海外社媒', skills:['Instagram','TikTok','英文内容','社群'],
+    work:[
+      {company:'深圳市智能硬件有限公司', position:'海外社媒运营', start:'2023.01', end:'2025.01', desc:['负责 Instagram、TikTok 官方账号内容与增长，粉丝增长 4.2 万。','搭建 Facebook Group 用户社群，核心用户 600 人。','英文内容本地化，配合新品发布完成预约 3,000 人。']},
+      {company:'广州市某文化传媒有限公司', position:'国内新媒体运营', start:'2021.01', end:'2022.12', desc:['运营小红书与公众号，负责国内内容策划。']}
+    ],
+    projects:[{name:'新品海外发布', roleName:'社媒负责人', period:'2024.03 - 2024.09'}],
+    education:[{school:'深圳大学', major:'传播学', degreeName:'本科', period:'2015 - 2019'}]
+  },
+  {
+    id:'c03', name:'刘女士', age:28, years:5, edu:'本科', status:'离职-随时到岗', salary:'18-25K', city:'深圳', expected:'深圳 · 海外运营', skills:['海外社媒','内容运营','用户运营'],
+    work:[
+      {company:'深圳市斯科尔科技股份有限公司', position:'海外社媒运营', start:'2024.01', end:'2025.03', desc:['负责海外社媒内容排期与发布，账号粉丝增长 1.8 万。','配合独立站活动输出英文素材。']},
+      {company:'深圳市某科技有限公司', position:'用户运营', start:'2023.07', end:'2023.12', desc:['负责用户分层与社群日常维护，海外职责占比待核实。']}
+    ],
+    projects:[],
+    education:[{school:'广东工业大学', major:'市场营销', degreeName:'本科', period:'2016 - 2020'}]
+  },
+  {
+    id:'c04', name:'吴女士', age:27, years:4, edu:'本科', status:'在职-月内到岗', salary:'15-20K', city:'深圳', expected:'深圳 · 新媒体运营', skills:['海外社媒','短视频','英语'],
+    work:[
+      {company:'深圳市某出海科技有限公司', position:'海外社媒运营', start:'2024.04', end:'2024.10', desc:['运营 TikTok 账号，发布英文短视频 60 条。']},
+      {company:'广州市某电商有限公司', position:'国内新媒体运营', start:'2023.01', end:'2024.03', desc:['负责抖音与小红书账号运营。']}
+    ],
+    projects:[],
+    education:[{school:'广州大学', major:'英语', degreeName:'本科', period:'2017 - 2021'}]
+  },
+  {
+    id:'c05', name:'李女士', age:30, years:7, edu:'本科', status:'离职-随时到岗', salary:'18-24K', city:'深圳', expected:'深圳 · 新媒体运营', skills:['小红书','抖音','公众号','用户运营'],
+    work:[
+      {company:'深圳市某文化传播有限公司', position:'国内新媒体运营', start:'2021.01', end:'2025.01', desc:['负责小红书、抖音、公众号内容矩阵，粉丝累计 20 万。','策划国内用户活动，单场参与 1 万人。']},
+      {company:'深圳市某广告有限公司', position:'国内运营专员', start:'2018.06', end:'2020.12', desc:['负责国内品牌客户的新媒体代运营。']}
+    ],
+    projects:[],
+    education:[{school:'湖南大学', major:'新闻学', degreeName:'本科', period:'2012 - 2016'}]
+  },
+  {
+    id:'c06', name:'陈女士', age:29, years:6, edu:'本科', status:'在职-考虑机会', salary:'22-30K', city:'深圳', expected:'深圳 · 达人商务', skills:['TikTok','Affiliate','达人BD','带货'],
+    work:[
+      {company:'深圳市某跨境电商有限公司', position:'TikTok Affiliate 达人BD', start:'2022.01', end:'2025.01', desc:['负责 TikTok 达人招募与联盟带货，签约达人 300+。','管理 Affiliate 佣金与 GMV，单月最高 80 万美元。']},
+      {company:'深圳市某贸易有限公司', position:'海外销售', start:'2019.07', end:'2021.12', desc:['负责跨境客户开发与订单跟进。']}
+    ],
+    projects:[],
+    education:[{school:'广东财经大学', major:'国际经济与贸易', degreeName:'本科', period:'2014 - 2018'}]
+  },
+  {
+    id:'c07', name:'张女士', age:27, years:4, edu:'本科', status:'离职-随时到岗', salary:'15-20K', city:'深圳', expected:'深圳 · 社区运营', skills:['国内UGC','社群','活动策划'],
+    work:[
+      {company:'深圳市某互联网有限公司', position:'国内社区运营', start:'2021.03', end:'2025.03', desc:['负责国内用户社区从0到1建设，UGC 内容 1,000+ 条。','策划国内社群活动 30 场。']}
+    ],
+    projects:[],
+    education:[{school:'深圳技术大学', major:'汉语言文学', degreeName:'本科', period:'2017 - 2021'}]
+  },
+  {
+    id:'c08', name:'王女士', age:32, years:9, edu:'硕士', status:'在职-考虑机会', salary:'25-35K', city:'深圳', expected:'深圳 · 海外市场', skills:['海外市场','GTM','PR','展会'],
+    work:[
+      {company:'深圳市某智能科技有限公司', position:'海外市场经理', start:'2022.01', end:'2025.01', desc:['负责欧美市场 GTM、PR 与展会，品牌曝光增长 200%。','协同社媒与渠道团队完成新品上市。']},
+      {company:'深圳市某电子有限公司', position:'海外市场专员', start:'2018.01', end:'2021.12', desc:['负责海外市场调研与渠道物料。']}
+    ],
+    projects:[{name:'欧洲新品上市', roleName:'市场负责人', period:'2023.01 - 2023.12'}],
+    education:[{school:'中山大学', major:'工商管理', degreeName:'硕士', period:'2014 - 2017'}]
+  },
+  {
+    id:'c09', name:'赵女士', age:30, years:7, edu:'本科', status:'离职-随时到岗', salary:'22-30K', city:'深圳', expected:'深圳 · 社区运营', skills:['海外社区','种子用户','UGC','消费硬件'],
+    work:[
+      {company:'深圳市某消费科技有限公司', position:'海外社区运营', start:'2021.06', end:'2023.06', desc:['从0到1搭建海外社区，种子用户 800 人，UGC 内容 500+ 条。','策划用户共创活动 8 场，收集反馈 200+ 条。']},
+      {company:'深圳市某智能硬件有限公司', position:'海外社媒运营', start:'2023.07', end:'2024.06', desc:['负责 Instagram 与 YouTube 官方账号，粉丝增长 2.5 万。']}
+    ],
+    projects:[{name:'海外用户共创计划', roleName:'负责人', period:'2022.01 - 2023.05'}],
+    education:[{school:'华南师范大学', major:'英语', degreeName:'本科', period:'2014 - 2018'}]
+  },
+  {
+    id:'c10', name:'周女士', age:27, years:4, edu:'本科', status:'在职-考虑机会', salary:'18-25K', city:'深圳', expected:'深圳 · 海外社媒', skills:['海外社媒','Instagram','内容运营'],
+    work:[
+      {company:'深圳市某出海品牌有限公司', position:'海外社媒运营', start:'2024.01', end:'2025.05', desc:['负责 Instagram 与 Facebook 内容，粉丝增长 1.2 万。','输出英文产品内容，配合独立站活动。']},
+      {company:'深圳市某科技有限公司', position:'用户运营', start:'2023.10', end:'2023.12', desc:['负责用户社群维护，海外职责待核实。']}
+    ],
+    projects:[],
+    education:[{school:'广东外语外贸大学', major:'商务英语', degreeName:'本科', period:'2017 - 2021'}]
+  },
+  {
+    id:'c11', name:'孙女士', age:33, years:10, edu:'本科', status:'离职-随时到岗', salary:'28-38K', city:'深圳', expected:'深圳 · 社区运营', skills:['海外社区','Reddit','Discord','UGC','DTC'],
+    work:[
+      {company:'深圳市某咖啡科技有限公司', position:'海外社区运营负责人', start:'2020.01', end:'2023.01', desc:['从0到1搭建 Reddit、Discord 与 Facebook Group 社区，种子用户 2,000 人。','策划 UGC 共创活动 20 场，社区月活增长 300%，推动预售转化 12%。']},
+      {company:'深圳市某消费电子有限公司', position:'海外社媒运营', start:'2017.01', end:'2019.12', desc:['运营 Instagram、YouTube 官方账号，粉丝从 0 到 10 万。']}
+    ],
+    projects:[{name:'海外社区冷启动', roleName:'负责人', period:'2020.03 - 2021.12'}],
+    education:[{school:'厦门大学', major:'新闻传播', degreeName:'本科', period:'2010 - 2014'}]
+  },
+  {
+    id:'c12', name:'郑女士', age:31, years:8, edu:'本科', status:'在职-考虑机会', salary:'25-32K', city:'深圳', expected:'深圳 · 独立站运营', skills:['SEO','EDM','独立站','Affiliate'],
+    work:[
+      {company:'深圳市某跨境品牌有限公司', position:'海外独立站运营', start:'2022.01', end:'2025.01', desc:['负责独立站 SEO 与 EDM，自然流量增长 150%。','管理 Affiliate 渠道，ROI 提升 30%。']},
+      {company:'深圳市某电商有限公司', position:'海外营销专员', start:'2019.01', end:'2021.12', desc:['负责 Google Ads 与邮件营销。']}
+    ],
+    projects:[],
+    education:[{school:'暨南大学', major:'电子商务', degreeName:'本科', period:'2012 - 2016'}]
+  },
+  {
+    id:'c13', name:'冯女士', age:28, years:6, edu:'本科', status:'离职-随时到岗', salary:'20-28K', city:'深圳', expected:'深圳 · 海外社媒', skills:['Instagram','TikTok','海外社区','英文内容'],
+    work:[
+      {company:'深圳市某智能家居有限公司', position:'海外社媒运营', start:'2022.03', end:'2024.03', desc:['负责 Instagram 与 TikTok 官方账号，粉丝增长 3.8 万。','搭建 Facebook Group，核心用户 500 人。']},
+      {company:'深圳市某消费科技有限公司', position:'海外社区运营', start:'2024.04', end:'2025.04', desc:['负责海外社区内容与用户活动，UGC 内容 300+ 条。','协同独立站完成新品预约 2,000 人。']}
+    ],
+    projects:[{name:'海外社群增长', roleName:'负责人', period:'2023.05 - 2024.02'}],
+    education:[{school:'广东外语外贸大学', major:'英语', degreeName:'本科', period:'2015 - 2019'}]
+  },
+  {
+    id:'c14', name:'褚女士', age:34, years:11, edu:'本科', status:'在职-考虑机会', salary:'22-30K', city:'深圳', expected:'深圳 · 跨境销售', skills:['跨境销售','渠道','客户开发'],
+    work:[
+      {company:'深圳市某供应链有限公司', position:'跨境销售经理', start:'2021.01', end:'2025.01', desc:['负责海外客户开发与订单，年销售额 500 万美元。','管理海外渠道与经销商。']},
+      {company:'深圳市某贸易有限公司', position:'海外销售', start:'2014.01', end:'2020.12', desc:['负责欧美客户开发与展会。']}
+    ],
+    projects:[],
+    education:[{school:'深圳大学', major:'国际贸易', degreeName:'本科', period:'2009 - 2013'}]
+  },
+  {
+    id:'c15', name:'卫女士', age:29, years:6, edu:'本科', status:'在职-考虑机会', salary:'20-26K', city:'深圳', expected:'深圳 · 社区运营', skills:['海外社区','国内社区','UGC'],
+    work:[
+      {company:'深圳市某出海科技有限公司', position:'海外社区运营', start:'2023.01', end:'2024.01', desc:['负责海外 Facebook Group 日常运营，用户 800 人。','策划 UGC 活动 4 场。']},
+      {company:'深圳市某互联网有限公司', position:'海外/国内双轨社区运营', start:'2024.02', end:'2025.02', desc:['同时负责海外与国内社区，海外职责占比待拆分。']}
+    ],
+    projects:[],
+    education:[{school:'广东工业大学', major:'英语', degreeName:'本科', period:'2016 - 2020'}]
+  }
+];
+
+const state = { current: null, running: false, results: [] };
+const $ = (sel) => document.querySelector(sel);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function cardHtml(p) {
+  const first = p.work[0];
+  return `
+    <div class="candidate-card" data-id="${p.id}" role="button" tabindex="0">
+      <div class="name-row"><span class="name">${p.name}</span><span class="online">刚刚活跃</span><span class="salary">${p.salary}</span></div>
+      <div class="meta">${p.age}岁 | ${p.years}年 | ${p.edu} | ${p.status}</div>
+      <div class="meta">期望：${p.expected}</div>
+      <div class="workline">${first.company} · ${first.position} <span style="color:#8a97a5">${first.start} - ${first.end}</span></div>
+      <div class="skills">${p.skills.map((s) => `<span class="tag">${s}</span>`).join('')}</div>
+    </div>`;
+}
+
+function renderList() {
+  $('#candidate-list').innerHTML = PROFILES.map(cardHtml).join('');
+  document.querySelectorAll('.candidate-card').forEach((card) => {
+    const id = card.dataset.id;
+    const open = () => openDetail(PROFILES.find((p) => p.id === id));
+    card.addEventListener('click', open);
+    card.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } });
+  });
+}
+
+function openDetail(profile) {
+  if (!profile) return;
+  state.current = profile;
+  const work = profile.work.map((w) => `
+    <div class="work-item">
+      <div><span class="work-company">${w.company}</span><span class="work-period">${w.start} - ${w.end}</span></div>
+      <div class="work-position">${w.position}</div>
+      <ul>${w.desc.map((d) => `<li>${d}</li>`).join('')}</ul>
+    </div>`).join('');
+  const projects = profile.projects.length ? profile.projects.map((p) => `
+    <div class="project-item"><div><span class="project-name">${p.name}</span><span class="project-period">${p.period}</span></div><div class="project-role">${p.roleName}</div></div>`).join('') : '<div class="meta">无</div>';
+  const education = profile.education.map((e) => `
+    <div class="edu-item"><div><span class="edu-school">${e.school}</span><span class="edu-period">${e.period}</span></div><div class="edu-major">${e.major} · ${e.degreeName}</div></div>`).join('');
+  $('#detail-body').innerHTML = `
+    <div class="detail-name">${profile.name} <span class="online">在线</span></div>
+    <div class="detail-meta">${profile.age}岁 | ${profile.edu} | ${profile.years}年 | ${profile.status}</div>
+    <div class="detail-city">期望职位：${profile.expected} | ${profile.salary}</div>
+    <div class="detail-skills">${profile.skills.map((s) => `<span class="tag">${s}</span>`).join('')}</div>
+    <div class="summary-box">${profile.work[0].desc[0]}</div>
+    <h3>工作经历</h3>${work}
+    <h3>项目经历</h3>${projects}
+    <h3>教育经历</h3>${education}`;
+  const overlay = $('#detail-overlay');
+  overlay.classList.add('show');
+  overlay.querySelector('.drawer').scrollTop = 0;
+}
+
+function closeDetail() {
+  $('#detail-overlay').classList.remove('show');
+  state.current = null;
+}
+
+function extractDetail() {
+  const body = $('#detail-body');
+  const work = [...body.querySelectorAll('.work-item')].map((item) => {
+    const period = item.querySelector('.work-period')?.textContent.trim() || '';
+    const parts = period.split(/\s*-\s*/);
+    return {
+      company: item.querySelector('.work-company')?.textContent.trim() || '',
+      position: item.querySelector('.work-position')?.textContent.trim() || '',
+      start: parts[0] || '',
+      end: parts[1] || '',
+      desc: [...item.querySelectorAll('li')].map((li) => li.textContent.trim()),
+    };
+  });
+  const projects = [...body.querySelectorAll('.project-item')].map((item) => {
+    const period = item.querySelector('.project-period')?.textContent.trim() || '';
+    const parts = period.split(/\s*-\s*/);
+    return {
+      name: item.querySelector('.project-name')?.textContent.trim() || '',
+      roleName: item.querySelector('.project-role')?.textContent.trim() || '',
+      startDate: parts[0] || '', endDate: parts[1] || '',
+    };
+  });
+  const education = [...body.querySelectorAll('.edu-item')].map((item) => ({
+    school: item.querySelector('.edu-school')?.textContent.trim() || '',
+    major: item.querySelector('.edu-major')?.textContent.trim() || '',
+    degreeName: (item.querySelector('.edu-major')?.textContent || '').split('·').pop().trim(),
+  }));
+  const name = body.querySelector('.detail-name')?.childNodes[0]?.textContent.trim() || '';
+  const city = (body.querySelector('.detail-city')?.textContent.match(/期望职位：([^|]+)/) || [])[1]?.trim() || '';
+  const salary = (body.querySelector('.detail-city')?.textContent.match(/\|\s*([0-9Kk\-]+)\s*$/) || [])[1]?.trim() || '';
+  const status = (body.querySelector('.detail-meta')?.textContent.split('|').pop() || '').trim();
+  return { name, base: { name, city }, city, salary, availability: status, work, projects, education, fullText: body.innerText };
+}
+
+function renderResults(results) {
+  const counts = { A: 0, B: 0, C: 0, D: 0 };
+  for (const r of results) counts[r.recommendation.code]++;
+  $('#summary').textContent = `完成 ${results.length} 人：A ${counts.A} / B ${counts.B} / C ${counts.C} / D ${counts.D}`;
+  $('#result-body').innerHTML = results.map((r) => {
+    const h = r.hard;
+    const hard = `海外 ${h.overseas.status} / 地点 ${h.location.status} / 学历 ${h.education.status}`;
+    return `<tr>
+      <td>${r.candidate.name}</td>
+      <td><span class="code ${r.recommendation.code}">${r.recommendation.code}</span> ${r.recommendation.label}</td>
+      <td>${r.overall}</td><td>${r.business.score}</td><td>${r.hr.score}</td>
+      <td>${r.months.overseas}</td><td>${r.months.directCommunity}</td><td>${r.months.directSocial}</td><td>${r.months.kol}</td>
+      <td>${hard}</td><td>${r.evidence.grade}</td>
+    </tr>`;
+  }).join('');
+}
+
+async function runAll() {
+  if (state.running) return;
+  state.running = true;
+  const btn = $('#run-btn');
+  btn.disabled = true;
+  $('#run-status').textContent = '运行中…';
+  $('#reload-warn').style.display = 'none';
+  $('#result-body').innerHTML = '';
+  $('#summary').textContent = '运行中…';
+  const timeOriginStart = performance.timeOrigin;
+  sessionStorage.setItem('mockRunStarted', String(timeOriginStart));
+  const results = [];
+  try {
+    for (const profile of PROFILES) {
+      const card = document.querySelector(`.candidate-card[data-id="${profile.id}"]`);
+      card.click();
+      await sleep(90);
+      const candidate = extractDetail();
+      candidate.name = profile.name;
+      candidate.base = { name: profile.name, city: profile.city };
+      candidate.city = profile.city;
+      candidate.salary = profile.salary;
+      candidate.availability = profile.status;
+      const response = await fetch('/api/assess', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ candidate }),
+      });
+      if (!response.ok) throw new Error('assess HTTP ' + response.status);
+      const data = await response.json();
+      results.push(data.assessment);
+      $('#run-status').textContent = `已完成 ${results.length}/${PROFILES.length}：${profile.name} → ${data.assessment.recommendation.code}`;
+      closeDetail();
+      await sleep(50);
+    }
+    const reloadDetected = performance.timeOrigin !== timeOriginStart;
+    if (reloadDetected) $('#reload-warn').style.display = 'block';
+    await fetch('/api/run', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        startedAt: new Date().toISOString(), timeOriginStart, timeOriginEnd: performance.timeOrigin,
+        reloadDetected, results: results.map((a) => ({ assessment: a })),
+      }),
+    });
+    state.results = results;
+    renderResults(results);
+    $('#run-status').textContent = `完成：${results.length} 人；页面重载：${reloadDetected ? '是' : '否'}`;
+    window.__mockMetrics = { profiles: PROFILES.length, count: results.length, reloadDetected, results };
+  } finally {
+    state.running = false;
+    btn.disabled = false;
+  }
+}
+
+$('#run-btn').addEventListener('click', runAll);
+$('#close-detail').addEventListener('click', closeDetail);
+$('#detail-overlay').addEventListener('click', (event) => { if (event.target === $('#detail-overlay')) closeDetail(); });
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeDetail(); });
+renderList();
+if (performance.timeOrigin && sessionStorage.getItem('mockRunStarted')) {
+  $('#reload-warn').style.display = 'block';
+  $('#run-status').textContent = '检测到上一次运行后页面被重载，请重新运行。';
+}
+if (new URLSearchParams(location.search).get('autorun') === '1') setTimeout(runAll, 250);
+</script>
+</body>
+</html>
