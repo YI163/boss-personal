@@ -19,7 +19,7 @@ Agent 负责**软条件**——每张规则判 PASS 的卡都要读一遍，然�
 - 写进 `decisions.jsonl`：
 
 ```json
-{"ts":"2026-11-08T11:40:12+08:00","index":6,"name":"王先生","rule":"PASS","ai":"approve","reason":"自动化框架+JMeter 性能+鸿蒙认证，5 年连续测试岗；短段经历已确认是项目制","action":"fav","fav_text":"已收藏"}
+{"ts":"2026-11-08T11:40:12+08:00","index":6,"name":"候选人B","rule":"PASS","ai":"approve","reason":"自动化框架+JMeter 性能+鸿蒙认证，5 年连续测试岗；短段经历已确认是项目制","action":"fav","fav_text":"已收藏"}
 ```
 
 ## 抽查（防规则误杀）
