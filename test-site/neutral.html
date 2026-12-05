@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>neutral</title></head>
+<body>
+<div id="status">neutral</div>
+<div class="boss-popup__wrapper" data-kind="first">
+  <button class="close-btn" onclick="this.closest('.boss-popup__wrapper').remove(); window.__testLog.push('closed-neutral')">close</button>
+  <div>first</div>
+</div>
+<div class="boss-popup__wrapper" data-kind="second">
+  <button class="close-btn" onclick="this.closest('.boss-popup__wrapper').remove(); window.__testLog.push('closed-neutral-2')">close</button>
+  <div>second</div>
+</div>
+<script>
+  window.__testLog = [];
+  window.addEventListener('beforeunload', () => { try { sessionStorage.setItem('beforeunload', String(Date.now())); } catch {} });
+  window.addEventListener('pagehide', () => { try { sessionStorage.setItem('pagehide', String(Date.now())); } catch {} });
+  document.getElementById('status').textContent = 'neutral ready ' + performance.timeOrigin;
+</script>
+</body>
+</html>
