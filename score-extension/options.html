@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BOSS 简历匹配评分 · 设置</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f6f7f9; color: #1f2937; font: 14px/1.65 "Microsoft YaHei", system-ui, sans-serif; }
+    .wrap { max-width: 900px; margin: 32px auto 60px; padding: 0 20px; }
+    h1 { font-size: 22px; margin: 0 0 6px; }
+    .sub { color: #6b7280; margin: 0 0 22px; font-size: 13px; }
+    .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 22px; margin: 16px 0; box-shadow: 0 2px 10px rgba(0,0,0,.03); }
+    h2 { font-size: 15px; margin: 0 0 14px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 6px; }
+    input[type=text], input[type=password], input[type=number], textarea, select {
+      width: 100%; border: 1px solid #d1d5db; border-radius: 9px; padding: 10px 11px;
+      font: 13px/1.55 "Microsoft YaHei", system-ui, sans-serif; color: #111827; background: #fff;
+    }
+    textarea { resize: vertical; min-height: 120px; }
+    input:focus, textarea:focus { outline: 2px solid #99f6e4; border-color: #14b8a6; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .hint { color: #6b7280; font-size: 12px; margin-top: 6px; }
+    .row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+    .row label { margin: 0; font-weight: 500; }
+    .actions { display: flex; gap: 10px; align-items: center; margin-top: 18px; flex-wrap: wrap; }
+    button { border: 0; border-radius: 9px; padding: 10px 18px; font-weight: 700; font-size: 13px; cursor: pointer; }
+    button.primary { background: #0f766e; color: #fff; }
+    button.ghost { background: #fff; color: #374151; border: 1px solid #d1d5db; }
+    button:disabled { opacity: .55; cursor: default; }
+    #status { font-size: 12px; white-space: pre-wrap; }
+    .ok { color: #047857; }
+    .err { color: #b91c1c; }
+    .warn { color: #b45309; }
+    code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+    .prompt-box textarea { min-height: 330px; font-family: Consolas, "Microsoft YaHei", monospace; font-size: 12.5px; }
+    .footer { color: #9ca3af; font-size: 12px; text-align: center; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>BOSS 简历匹配评分</h1>
+    <p class="sub">打开候选人简历后，页面侧边出现“评”悬浮球；点击悬浮球展开评分面板，再点“读取并评分”。位置和左右侧可在下方调整。</p>
+
+    <div class="card">
+      <h2>模型 API（OpenAI 兼容）</h2>
+      <div class="grid">
+        <div>
+          <label for="apiUrl">API URL</label>
+          <input id="apiUrl" type="text" placeholder="https://api.deepseek.com/chat/completions" autocomplete="off">
+          <div class="hint">必须是完整的 chat/completions 地址。</div>
+        </div>
+        <div>
+          <label for="model">模型</label>
+          <input id="model" type="text" placeholder="deepseek-chat" autocomplete="off">
+          <div class="hint">例如 <code>deepseek-chat</code>、<code>gpt-4o-mini</code>、<code>qwen-plus</code>。</div>
+        </div>
+      </div>
+      <label for="apiKey">API Key</label>
+      <input id="apiKey" type="password" placeholder="sk-..." autocomplete="off">
+      <div class="hint">只保存在本机 <code>chrome.storage.local</code>；保存时会请求该 API 域名的访问权限。</div>
+      <div class="grid">
+        <div>
+          <label for="temperature">temperature</label>
+          <input id="temperature" type="number" min="0" max="2" step="0.1" value="0.2">
+        </div>
+        <div>
+          <label>JSON 模式</label>
+          <div class="row" style="margin-top:14px">
+            <input id="jsonMode" type="checkbox">
+            <label for="jsonMode">请求 response_format: json_object</label>
+          </div>
+          <div class="hint">部分兼容接口不支持时请关闭。</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>岗位与评分提示词</h2>
+      <label for="jobDescription">目标岗位 / JD</label>
+      <textarea id="jobDescription" placeholder="粘贴岗位职责、硬性条件和加分项。留空时只按简历求职意向判断。" style="min-height:150px"></textarea>
+      <div class="prompt-box">
+        <label for="prompt">评分提示词（可改）</label>
+        <textarea id="prompt" spellcheck="false"></textarea>
+        <div class="hint">支持占位符 <code>{{JOB}}</code> 和 <code>{{RESUME}}</code>。要求模型输出固定 JSON，扩展才能显示分数与分项。</div>
+      </div>
+      <div class="actions">
+        <button class="ghost" id="resetPrompt" type="button">恢复默认提示词</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>浮窗显示</h2>
+      <div class="row">
+        <input id="panelCollapsed" type="checkbox">
+        <label for="panelCollapsed">打开页面时先收起为悬浮球（推荐）</label>
+      </div>
+      <div class="grid">
+        <div>
+          <label for="panelSide">悬浮球位置</label>
+          <select id="panelSide">
+            <option value="right">右侧</option>
+            <option value="left">左侧</option>
+          </select>
+        </div>
+        <div>
+          <label for="panelOffset">垂直位置（20–80）</label>
+          <input id="panelOffset" type="number" min="20" max="80" step="1" value="50">
+          <div class="hint">数字越大越靠下；默认 50 在页面中间。</div>
+        </div>
+      </div>
+      <div class="hint">用下面两项调整悬浮球和面板的左右侧、垂直位置；保存后立即生效。</div>
+    </div>
+
+    <div class="card">
+      <h2>行为</h2>
+      <div class="row">
+        <input id="autoScore" type="checkbox">
+        <label for="autoScore">打开简历浮窗后自动评分（每个简历只自动评一次）</label>
+      </div>
+      <div class="hint">关闭后只在你点“读取并评分”时调用模型，避免意外消耗 API 额度。</div>
+    </div>
+
+    <div class="actions">
+      <button class="primary" id="save" type="button">保存设置</button>
+      <span id="status"></span>
+    </div>
+    <div class="footer">不自动发送 BOSS 消息、不自动收藏；只在当前页面显示评分。</div>
+  </div>
+  <script src="shared.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>
