@@ -1,0 +1,11 @@
+{
+  "maxOpenPerPage": 3,
+  "betweenCandidatesMs": [2500, 4000],
+  "afterCloseMs": [800, 1500],
+  "scrollDelayMs": [200, 350],
+  "beforeRefreshClickMs": [2000, 3000],
+  "afterRefreshClickMs": [2000, 3000],
+  "betweenPagesMs": [20000, 30000],
+  "maxPagesPerSession": 8,
+  "stopOnVerification": true
+}
