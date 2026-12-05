@@ -1,0 +1,37 @@
+# runtime and candidate data
+data/
+!data/kol/REVIEW-PROTOCOL-v2.md
+*.pdf
+*.docx
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.xlsx
+*.csv
+
+# secrets
+.env
+.env.*
+*.key
+*.pem
+*credentials*
+*secret*
+
+# node
+node_modules/
+npm-debug.log*
+yarn-error.log*
+.pnpm-store/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# logs and temp
+*.log
+tmp/
+temp/
+.cache/
