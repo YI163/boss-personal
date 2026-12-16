@@ -131,8 +131,24 @@ async function onPage(op, expected, arg) {
   }
   const popup = boundPopup();
   if (op === 'close') {
-    const buttons = all(popup, '.close-btn, .close').filter(visible);
-    one(buttons, '无法唯一确定关闭按钮').click();
+    // The diagnosis banner has a separate .close icon. Only the panel's own
+    // close button belongs to the resume, even when the banner is off screen.
+    const panel = resume.closest('.lib-standard-resume') || popup;
+    if (!popup.contains(panel) || !visible(panel)) fail('简历关闭按钮所属面板不符');
+    const buttons = all(panel, '.close-btn').filter(el => el.parentElement === panel && visible(el));
+    const button = one(buttons, '无法唯一确定简历关闭按钮（找到 ' + buttons.length + ' 个）');
+    const bounds = panel.getBoundingClientRect();
+    const rect = button.getBoundingClientRect();
+    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+    const style = getComputedStyle(button);
+    if (x < bounds.right - bounds.width * 0.1 || x > bounds.right ||
+        y < bounds.top || y > bounds.top + bounds.height * 0.15 ||
+        style.visibility !== 'visible' || Number(style.opacity) === 0 ||
+        button.closest('a[href], :disabled, [aria-disabled="true"], [inert]') ||
+        !button.contains(document.elementFromPoint(x, y))) {
+      fail('简历关闭按钮位置异常、被遮挡或不可用');
+    }
+    button.click();
     await wait(1000);
     if (inspect().resume) fail('简历弹窗仍未关闭');
     return true;
@@ -220,7 +236,7 @@ export function createPage(cdp) {
       const hasSections = /(?:工作经历|实习经历|工作经验).{80,}(?:教育经历与能力|教育经历|教育背景|教育与能力|资格证书|作品展示|简历到此结束|以上为简历全部内容).{2,}/u.test(compact);
       const complete = !!(stable && matched && atBottom && !collapsed && compact.length >= 200 && hasSections);
       if (complete) current.verifiedText = text;
-      return { text, complete, matched, collapsed, atBottom, stable };
+      return { text, complete, matched, collapsed, atBottom, stable, rendered: result.rendered, hasSections };
     },
     async favorite(snapshot, card, resume) {
       const arg = identity(card);

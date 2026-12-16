@@ -72,6 +72,27 @@ test('collapsed content is flagged rather than treated as complete', () => {
   assert.equal(read().text, '工作经历');
 });
 
+test('a standalone platform analysis link is not a collapsed resume section', () => {
+  for (const link of ['查看全部8项分析', '查看全部 12 项分析 ›', '查看全部 8 项 分析 >']) {
+    const { main, read } = fixture();
+    main.fillText('教育经历', 10, 10);
+    main.fillText(link, 10, 40);
+    assert.equal(read().collapsed, false, link);
+    assert.equal(read().text, '教育经历');
+  }
+});
+
+test('the analysis link cannot mask a separate or similar resume expansion', () => {
+  for (const section of ['查看全部', '查看全部8项分析报告', '工作经历 查看全部8项分析', '查看全部8项经历']) {
+    const { main, read } = fixture();
+    main.fillText('工作经历', 10, 10);
+    main.fillText(section, 10, 40);
+    main.fillText('查看全部8项分析', 10, 80);
+    assert.equal(read().collapsed, true, section);
+    assert.equal(read().text, ['工作经历', section.replace('查看全部', '').trim()].filter(Boolean).join('\n'));
+  }
+});
+
 test('only the same-origin parent can reset both the visible and buffered resume', () => {
   const { main, buffer, read, reset } = fixture();
   main.fillText('上一份', 10, 20);

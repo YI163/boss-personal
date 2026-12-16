@@ -115,8 +115,27 @@ test('正文不完整只能记录技术失败，不打分、不收藏', async t 
   ctx.page.open = async () => ({ ...await original(), collapsed: true });
   const r = await open(ctx);
   assert.equal(r.result, '技术读取失败');
+  assert.equal(r.reason, '正文仍折叠');
   assert.deepEqual(ctx.calls, ['next', 'open', 'close']);
   assert.equal((await ctx.run({ action: 'audit' })).technical, 1);
+  ctx.advance();
+  assert.equal((await ctx.run({ action: 'next' })).name, '模拟二号');
+});
+
+test('正文读取和关闭同时失败时保留两项原因，停止且不泄漏正文', async t => {
+  const ctx = await setup(t);
+  const original = ctx.page.open;
+  ctx.page.open = async () => ({ ...await original(), complete: false, collapsed: true });
+  ctx.page.close = async () => { ctx.calls.push('close'); throw new Error('无法唯一确定关闭按钮（找到 0 个）'); };
+  await assert.rejects(open(ctx), /正文仍折叠.*关闭按钮.*0/);
+  const status = await ctx.run({ action: 'status' });
+  assert.equal(status.phase, 'PAUSED');
+  assert.match(status.paused, /正文仍折叠.*关闭按钮.*0/);
+  assert.doesNotMatch(JSON.stringify(status), /模拟一号|本人独立运营品牌官号/);
+  assert.equal(status.thisRun.unfinished, 1);
+  assert.equal(status.thisRun.completed, 0);
+  await assert.rejects(ctx.run({ action: 'next' }), /任务已暂停/);
+  assert.deepEqual(ctx.calls, ['next', 'open', 'close']);
 });
 
 test('只读模式即使 B 也不收藏，有授权时 C 也不收藏，limit 生效', async t => {

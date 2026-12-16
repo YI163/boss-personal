@@ -98,6 +98,9 @@ export function installReader() {
       }
       row.items.push(item);
     }
+    // Only a standalone link to the platform's analytics can be ignored.
+    // A resume expansion anywhere else must still block review.
+    const analysisLink = /^查看全部\d+项分析[>＞›〉→❯]?$/u;
     const lines = rows.map(row => {
       let line = '', end = null;
       for (const item of row.items.sort((a, b) => a.x - b.x)) {
@@ -107,7 +110,7 @@ export function installReader() {
         end = item.x + item.width;
       }
       return line.trim();
-    });
+    }).filter(line => !analysisLink.test(line.replace(/\s/g, '')));
     return {
       text: lines.map(line => line.replace(/查看全部|收起/g, '').trim()).filter(Boolean).join('\n'),
       collapsed: lines.some(line => line.includes('查看全部'))

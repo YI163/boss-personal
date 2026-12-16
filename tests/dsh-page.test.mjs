@@ -107,6 +107,13 @@ test('inspection rejects validation pages, lookalike domains and ambiguous job s
 function addResume(f, name = '示例甲') {
   const button = el('收藏');
   const close = el('关闭');
+  const panel = el('', { '.close-btn': close });
+  panel.getBoundingClientRect = () => ({ left: 152, right: 1280, top: 0, width: 1128, height: 687 });
+  close.getBoundingClientRect = () => ({ left: 1250, top: 6, width: 24, height: 24 });
+  close.parentElement = panel;
+  close.contains = node => node === close;
+  f.document.elementFromPoint = (x, y) => x === 1262 && y === 18 ? close : null;
+  f.context.getComputedStyle = () => ({ visibility: 'visible', opacity: '1' });
   const wrap = Object.assign(el(), { scrollTop: 0, clientHeight: 500, scrollHeight: 1100 });
   const popup = el('', {
     '.name': el(name), '.like-icon-and-text': button, '.close-btn': close, '.resume-detail-wrap': wrap,
@@ -127,8 +134,9 @@ function addResume(f, name = '示例甲') {
       return () => ({ ...cv });
     },
   };
-  frame.closest = () => popup;
-  popup.contains = wrap.contains = e => e === frame;
+  frame.closest = selector => selector === '.lib-standard-resume' ? panel : popup;
+  popup.contains = e => e === panel || e === frame;
+  wrap.contains = e => e === frame;
   f.add('a', name).click = () => {
     f.events.push('open');
     f.document.children['iframe[src*="c-resume"]'] = frame;
@@ -140,8 +148,62 @@ function addResume(f, name = '示例甲') {
     delete f.document.children['iframe[src*="c-resume"]'];
     delete f.document.children['.boss-popup__wrapper'];
   };
-  return { cv, button, win, popup };
+  return { cv, button, win, popup, panel, close };
 }
+
+test('ignore the diagnostic banner close icon when closing a partially read resume', async () => {
+  const f = fixture();
+  const { cv, panel, popup } = addResume(f);
+  const banner = el();
+  banner.click = () => f.events.push('banner');
+  panel.children['.close'] = popup.children['.close'] = banner;
+  cv.collapsed = true;
+  const snap = await f.page.inspect();
+  const card = await f.page.next(snap, [], false);
+  assert.equal((await f.page.open(snap, card)).complete, false);
+  await f.page.close(snap, card);
+  assert.deepEqual(f.events, ['scroll:a', 'open', 'reader', 'close']);
+  assert.equal((await f.page.inspect()).dialog, false);
+});
+
+test('never guess a close target when absent, nested, duplicated, obscured, misplaced or unbound', async () => {
+  for (const scenario of ['banner-only', 'nested', 'duplicate', 'covered', 'wrong-position', 'link', 'unbound']) {
+    const f = fixture();
+    const { panel, popup, close, win } = addResume(f);
+    const snap = await f.page.inspect();
+    const card = await f.page.next(snap, [], false);
+    await f.page.open(snap, card);
+    if (scenario === 'banner-only') {
+      delete panel.children['.close-btn'];
+      delete popup.children['.close-btn'];
+      const banner = el();
+      banner.click = () => f.events.push('banner');
+      panel.children['.close'] = popup.children['.close'] = banner;
+    }
+    if (scenario === 'nested') close.parentElement = el();
+    if (scenario === 'duplicate') panel.children['.close-btn'] = popup.children['.close-btn'] = [close, { ...close }];
+    if (scenario === 'covered') f.document.elementFromPoint = () => el('打招呼');
+    if (scenario === 'wrong-position') {
+      close.getBoundingClientRect = () => ({ left: 868, top: 46, width: 14, height: 26 });
+      f.document.elementFromPoint = () => close;
+    }
+    if (scenario === 'link') close.closest = () => el();
+    if (scenario === 'unbound') delete win.__dshBoundResume;
+    await assert.rejects(f.page.close(snap, card), /关闭按钮|简历弹窗已变化/, scenario);
+    assert.deepEqual(f.events, ['scroll:a', 'open', 'reader'], scenario);
+  }
+});
+
+test('a close click that leaves the resume open fails without a second click', async () => {
+  const f = fixture();
+  const { close } = addResume(f);
+  close.click = () => f.events.push('attempt');
+  const snap = await f.page.inspect();
+  const card = await f.page.next(snap, [], false);
+  await f.page.open(snap, card);
+  await assert.rejects(f.page.close(snap, card), /仍未关闭/);
+  assert.deepEqual(f.events, ['scroll:a', 'open', 'reader', 'attempt']);
+});
 
 test('read to the end, verify unchanged resume, favorite once, then close only the bound popup', async () => {
   const f = fixture();

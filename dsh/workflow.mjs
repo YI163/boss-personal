@@ -78,11 +78,22 @@ export async function workflow(page, file, now = Date.now) {
     await guard(true);
     if (r.complete !== true || !r.matched || r.collapsed !== false || !r.atBottom || !r.stable ||
         typeof r.text !== 'string' || r.text.trim().length < 200) {
-      await page.close(snapshot, current.card);
-      await guard(false);
+      const reasons = [
+        !r.matched && '姓名未匹配', r.collapsed && '正文仍折叠', !r.atBottom && '未读到底',
+        !r.stable && '正文尚未稳定', r.rendered === false && '简历未渲染',
+        (typeof r.text !== 'string' || r.text.replace(/\s/g, '').length < 200) && '正文长度不足',
+        r.hasSections === false && '经历段落不完整',
+      ].filter(Boolean);
+      const reason = reasons.join('、') || '完整性校验未通过';
+      try {
+        await page.close(snapshot, current.card);
+        await guard(false);
+      } catch (error) {
+        throw new Error('技术读取失败（' + reason + '），关闭简历时出错（' + error.message + '）', { cause: error });
+      }
       const details = { matched: !!r.matched, collapsed: !!r.collapsed, stable: !!r.stable, atBottom: !!r.atBottom };
       if (++failures >= 3) fault = '连续三次正文不完整，请核查页面，禁止用摘要代替';
-      return { ...finish('技术读取失败', details), details };
+      return { ...finish('技术读取失败', details), details, reason };
     }
     failures = 0;
     current.resume = r;
