@@ -103,7 +103,7 @@ test('inspection rejects validation pages, lookalike domains and ambiguous job s
   }
 });
 
-// Model the extension's message boundary. No contact with a real browser or account.
+// The reader itself is exercised separately with synthetic canvas rendering.
 function addResume(f, name = '示例甲') {
   const button = el('收藏');
   const close = el('关闭');
@@ -119,15 +119,12 @@ function addResume(f, name = '示例甲') {
   };
   const doc = el('', { 'canvas#resume': { width: 800, height: 950 } });
   doc.scrollingElement = { scrollTop: 0, clientHeight: 500, scrollHeight: 800 };
-  const listener = new Set();
   const win = frame.contentWindow = {
     document: doc, location: new URL('https://www.zhipin.com/web/frame/c-resume/'),
-    addEventListener: (_, fn) => listener.add(fn),
-    removeEventListener: (_, fn) => listener.delete(fn),
     eval(code) {
-      if (code.includes('CanvasRenderingContext2D')) { f.events.push('reader'); return; }
-      const id = JSON.parse(code.match(/,id:("[^"]+")/)[1]);
-      for (const fn of listener) fn({ source: win, origin: win.location.origin, data: { type: 'BOSS_COPY_RENDERED_RESULT', id, ...cv } });
+      assert.match(code, /function installReader/);
+      f.events.push('reader');
+      return () => ({ ...cv });
     },
   };
   frame.closest = () => popup;

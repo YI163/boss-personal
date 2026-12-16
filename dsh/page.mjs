@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { installReader } from './rendered-reader.mjs';
 
-const capture = readFileSync(new URL('../score-extension/capture-v3.js', import.meta.url), 'utf8');
+const readerSource = '(' + installReader.toString() + ')()';
 const hash = value => createHash('sha256').update(value).digest('hex');
 
 // This function runs inside the recommendation tab. Arguments are serialized
@@ -109,8 +109,9 @@ async function onPage(op, expected, arg) {
       const win = frames[0]?.contentWindow;
       if (!win || win.location.origin !== location.origin || !/^\/web\/frame\/c-resume\//.test(win.location.pathname)) continue;
       if (win.__dshBoundResume) fail('简历框被复用');
-      win.eval(arg.capture);
-      win.__dshBoundResume = arg.token;
+      const read = win.eval(arg.readerSource);
+      if (typeof read !== 'function') fail('无法在当前简历框读取正文');
+      win.__dshBoundResume = Object.freeze({ token: arg.token, read });
       await wait(1300);
       if (inspect().resume !== frames[0]) fail('简历框未就绪');
       return true;
@@ -120,7 +121,7 @@ async function onPage(op, expected, arg) {
   if (op === 'close' && !resume) return true;
   const win = resume?.contentWindow;
   function boundPopup() {
-    if (!win || !arg.token || win.__dshBoundResume !== arg.token || inspect().resume !== resume) fail('简历弹窗已变化');
+    if (!win || !arg.token || win.__dshBoundResume?.token !== arg.token || inspect().resume !== resume) fail('简历弹窗已变化');
     checkRisk(win.document);
     const popup = resume.closest('.boss-popup__wrapper') || resume.closest('.dialog-lib-resume');
     if (!popup || !visible(popup)) fail('简历弹窗无法定位');
@@ -137,19 +138,8 @@ async function onPage(op, expected, arg) {
     return true;
   }
   function read() {
-    return new Promise((resolve, reject) => {
-      const id = crypto.randomUUID();
-      const timer = setTimeout(() => { win.removeEventListener('message', receive); reject(new Error('读取简历超时')); }, 1800);
-      function receive(e) {
-        if (e.source !== win || e.origin !== location.origin || e.data?.type !== 'BOSS_COPY_RENDERED_RESULT' || e.data.id !== id) return;
-        clearTimeout(timer);
-        win.removeEventListener('message', receive);
-        resolve({ text: e.data.text || '', collapsed: e.data.collapsed !== false });
-      }
-      win.addEventListener('message', receive);
-      // The reader only accepts messages sent by the resume frame itself.
-      win.eval('window.postMessage({type:"BOSS_COPY_RENDERED_READ",id:' + JSON.stringify(id) + '}, location.origin)');
-    });
+    boundPopup();
+    return win.__dshBoundResume.read();
   }
   const parents = all(popup, '.resume-detail-wrap, .resume-item-detail').filter(el => visible(el) && el.contains(resume));
   const scrolls = [...parents, win.document.scrollingElement].filter(Boolean);
@@ -161,13 +151,11 @@ async function onPage(op, expected, arg) {
     const next = scrolls.find(el => !bottom(el));
     if (next) next.scrollTop += Math.max(1, next.clientHeight * 0.85);
     await wait(530);
-    const result = await read();
-    boundPopup();
+    const result = read();
     return { ...result, atBottom: scrolls.every(bottom), rendered: rendered() };
   }
   if (op === 'favorite' || op === 'verify') {
-    const current = await read();
-    boundPopup();
+    const current = read();
     findCard();
     if (!current.text || current.text !== arg.text || current.collapsed || !rendered() ||
       !scrolls.every(el => el.isConnected !== false && bottom(el))) fail('简历正文变化，无法确认收藏');
@@ -216,7 +204,7 @@ export function createPage(cdp) {
       if (/[*＊]/.test(card.name)) throw new Error('打码卡禁止打开');
       arg.token = current.token = randomUUID();
       current.verifiedText = null;
-      await call('open', snapshot, { ...arg, capture, history: current.history });
+      await call('open', snapshot, { ...arg, readerSource, history: current.history });
       let previous = '', same = 0, result;
       for (let i = 0; i < 32; i++) {
         result = await call('read', snapshot, arg);

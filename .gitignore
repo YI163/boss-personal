@@ -6,7 +6,6 @@ skip.json
 *.jsonl
 *.zip
 data/
-!data/kol/REVIEW-PROTOCOL-v2.md
 *.pdf
 *.docx
 *.png
