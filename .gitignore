@@ -1,6 +1,11 @@
 # runtime and candidate data
+task.json
+review.json
+skip.json
+*.local.json
+*.jsonl
+*.zip
 data/
-!data/kol/REVIEW-PROTOCOL-v2.md
 *.pdf
 *.docx
 *.png
@@ -35,3 +40,5 @@ Thumbs.db
 tmp/
 temp/
 .cache/
+
+dist/
